@@ -1,0 +1,17 @@
+{
+  "product": "RIFT LINK",
+  "version": "1.0.1",
+  "minimumVersion": "1.0.0",
+  "channel": "stable",
+  "platform": "windows",
+  "mandatory": false,
+  "releaseDate": "2026-12-20",
+  "releaseNotes": [
+    "Improved launcher performance",
+    "Updated game integration system",
+    "Improved rollback networking",
+    "Bug fixes and stability improvements"
+  ],
+  "downloadUrl": "https://github.com/YOUR_USERNAME/rift-link-updates/releases/download/v1.0.1/RiftLink-Setup-1.0.1.exe",
+  "sha256": "YOUR_INSTALLER_SHA256_HASH"
+}
