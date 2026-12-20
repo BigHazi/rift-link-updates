@@ -1,17 +1,17 @@
 {
-  "product": "RIFT LINK",
-  "version": "1.0.1",
-  "minimumVersion": "1.0.0",
+  "product": "Community Game Hub",
+  "version": "1.2.1",
+  "minimumVersion": "1.2.0",
   "channel": "stable",
   "platform": "windows",
   "mandatory": false,
   "releaseDate": "2026-12-20",
   "releaseNotes": [
-    "Improved launcher performance",
-    "Updated game integration system",
-    "Improved rollback networking",
-    "Bug fixes and stability improvements"
+    "Aligns the updater with the Community Game Hub product identity",
+    "Uses ZIP release packages consistently",
+    "Validates product, platform, channel, HTTPS URLs, and SHA-256 format",
+    "Adds update application backup and recovery on copy failure"
   ],
-  "downloadUrl": "https://github.com/BigHazi/rift-link-updates/releases/download/v1.0.1/RiftLink-Setup-1.0.1.exe",
-  "sha256": "YOUR_INSTALLER_SHA256_HASH"
+  "downloadUrl": "https://github.com/BigHazi/rift-link-updates/releases/download/v1.2.1/CommunityGameHub_1.2.1.zip",
+  "sha256": "fe36d6fffcb47d7bd4f4394358898b5eef2a79030adf6a7867b074b6f0544e55"
 }
