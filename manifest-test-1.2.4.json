@@ -1,0 +1,15 @@
+{
+  "product": "Community Game Hub",
+  "version": "1.2.4",
+  "minimumVersion": "1.2.3",
+  "channel": "stable",
+  "platform": "windows",
+  "mandatory": false,
+  "releaseDate": "2026-12-20",
+  "releaseNotes": [
+    "Temporary Milestone 6B updater progress-panel test build.",
+    "No production release changes are included."
+  ],
+  "downloadUrl": "https://github.com/BigHazi/rift-link-updates/releases/download/v1.2.4/CommunityGameHub_1.2.4_Test.zip",
+  "sha256": "6110ae70b956fcfedfe06848df0c4264bf634983052f28a1e6c44eb7b2d5c73a"
+}
