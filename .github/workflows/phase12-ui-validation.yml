@@ -1,0 +1,65 @@
+name: Phase 12 UI validation
+
+on:
+  push:
+    branches:
+      - phase12-ui-redesign
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+
+      - name: Validate PowerShell syntax and UI structure
+        shell: pwsh
+        run: |
+          $path = "app/CommunityGameHub/CommunityGameHub.ps1"
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path $path),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.ToString() }
+            throw "PowerShell syntax validation failed."
+          }
+
+          $source = Get-Content -LiteralPath $path -Raw
+          $required = @(
+            'function Set-Page',
+            'function Selected-Game',
+            'function Refresh-List',
+            'New-Page "Home"',
+            'New-Page "Library"',
+            'New-Page "Compatibility"',
+            'New-Page "Integration"',
+            'New-Page "Settings"',
+            'DOWNLOADS & UPDATES',
+            'Import-SteamGames',
+            'Check-Updates'
+          )
+          foreach ($item in $required) {
+            if (-not $source.Contains($item)) {
+              throw "Missing required UI element or preserved feature: $item"
+            }
+          }
+          Write-Host "PASS: PowerShell parses and required launcher pages/features are present."
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build rollback runtime
+        run: dotnet build app/CommunityGameHub/Runtime/CommunityGameHub.Rollback/CommunityGameHub.Rollback.csproj --configuration Release
+
+      - name: Run rollback SDK self-tests
+        run: dotnet run --project app/CommunityGameHub/Runtime/CommunityGameHub.SelfTest/CommunityGameHub.SelfTest.csproj --configuration Release
