@@ -1,0 +1,15 @@
+{
+  "product": "Community Game Hub",
+  "version": "1.2.6",
+  "minimumVersion": "1.2.5",
+  "channel": "stable",
+  "platform": "windows",
+  "mandatory": false,
+  "releaseDate": "2026-12-20",
+  "releaseNotes": [
+    "Milestone 7 safety test: deliberate SHA-256 mismatch.",
+    "This manifest intentionally uses an invalid hash; installation must be blocked."
+  ],
+  "downloadUrl": "https://github.com/BigHazi/rift-link-updates/releases/download/v1.2.5/CommunityGameHub_1.2.5_CancelTest.zip",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+}
