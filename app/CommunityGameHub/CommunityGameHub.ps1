@@ -273,113 +273,418 @@ sh.Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -F
     }
 }
 
+
+# ---------------- PHASE 12 UI: MIDNIGHT / ELECTRIC BLUE ----------------
+# Existing Steam discovery, compatibility profiles and updater functions
+# above this point are retained. This replaces the original fixed tab layout.
+
 $loaded = Read-Json $GamesFile @()
-$script:Games = @($loaded | ForEach-Object { [pscustomobject]@{Name=$_.Name;Exe=$_.Exe;Folder=$_.Folder;Engine=$_.Engine;Adapter=$_.Adapter;SteamAppId=$_.SteamAppId;Source=$_.Source;Networking=$_.Networking;Multiplayer=$_.Multiplayer;Compatibility=$_.Compatibility;InstallRequirements=$_.InstallRequirements;Rollback=$_.Rollback} })
-
-$form = New-Object Windows.Forms.Form
-$form.Text = "$AppName $Version"
-$form.Size = New-Object Drawing.Size(1120,860)
-$form.MinimumSize = New-Object Drawing.Size(1040,820)
-$form.StartPosition = "CenterScreen"
-$form.BackColor = [Drawing.Color]::FromArgb(22,25,33)
-$form.ForeColor = [Drawing.Color]::White
-$font = New-Object Drawing.Font("Segoe UI",10)
-$form.Font = $font
-
-$title = New-Object Windows.Forms.Label
-$title.Text = "COMMUNITY GAME HUB"
-$title.Font = New-Object Drawing.Font("Segoe UI",22,[Drawing.FontStyle]::Bold)
-$title.Location = New-Object Drawing.Point(24,18); $title.Size = New-Object Drawing.Size(650,42)
-$form.Controls.Add($title)
-$sub = New-Object Windows.Forms.Label
-$sub.Text = "Steam game discovery • compatibility profiles • shared integration tools"
-$sub.Location = New-Object Drawing.Point(27,62); $sub.Size = New-Object Drawing.Size(850,25)
-$sub.ForeColor = [Drawing.Color]::LightGray; $form.Controls.Add($sub)
-
-$tabs = New-Object Windows.Forms.TabControl
-$tabs.Location = New-Object Drawing.Point(22,102); $tabs.Size = New-Object Drawing.Size(1060,550)
-$form.Controls.Add($tabs)
-foreach ($n in @("MY GAMES","COMPATIBILITY CENTER","INTEGRATION BRIDGE","ROLLBACK SDK","SETTINGS")) {
-    $t = New-Object Windows.Forms.TabPage; $t.Text=$n; $t.BackColor=[Drawing.Color]::FromArgb(31,35,46); $t.ForeColor=[Drawing.Color]::White; $tabs.TabPages.Add($t)
-}
-# My Games
-$p=$tabs.TabPages[0]
-$list=New-Object Windows.Forms.ListBox; $list.Location=New-Object Drawing.Point(18,20); $list.Size=New-Object Drawing.Size(650,420); $list.BackColor=[Drawing.Color]::FromArgb(17,20,27); $list.ForeColor=[Drawing.Color]::White; $p.Controls.Add($list)
-$details=New-Object Windows.Forms.TextBox; $details.Multiline=$true; $details.ReadOnly=$true; $details.ScrollBars="Vertical"; $details.Location=New-Object Drawing.Point(690,20); $details.Size=New-Object Drawing.Size(340,420); $details.BackColor=[Drawing.Color]::FromArgb(17,20,27); $details.ForeColor=[Drawing.Color]::White; $details.Text="Select a game to view its status."; $p.Controls.Add($details)
-function Button($parent,$text,$x,$y,$w,$action) {
-    $b=New-Object Windows.Forms.Button; $b.Text=$text; $b.Location=New-Object Drawing.Point($x,$y); $b.Size=New-Object Drawing.Size($w,38); $b.FlatStyle="Flat"; $b.BackColor=[Drawing.Color]::FromArgb(56,92,150); $b.ForeColor=[Drawing.Color]::White; $b.Add_Click($action); $parent.Controls.Add($b); return $b
-}
-[void](Button $p "Add installed game" 18 458 170 {Add-Game})
-[void](Button $p "Launch selected" 200 458 170 {
-    $g=Selected-Game
-    if ($g) {
-        if ($g.Exe -and (Test-Path -LiteralPath $g.Exe)) {
-            Start-Process -FilePath $g.Exe -WorkingDirectory $g.Folder
-        } elseif ($g.SteamAppId) {
-            Start-Process -FilePath ("steam://run/{0}" -f $g.SteamAppId)
-        } else {
-            [Windows.Forms.MessageBox]::Show("No launch executable was identified for this game.","Community Game Hub") | Out-Null
-        }
+$script:Games = @($loaded | ForEach-Object {
+    [pscustomobject]@{
+        Name=$_.Name; Exe=$_.Exe; Folder=$_.Folder; Engine=$_.Engine
+        Adapter=$_.Adapter; SteamAppId=$_.SteamAppId; Source=$_.Source
+        Networking=$_.Networking; Multiplayer=$_.Multiplayer
+        Compatibility=$_.Compatibility; InstallRequirements=$_.InstallRequirements
+        Rollback=$_.Rollback
     }
 })
-[void](Button $p "Remove selected" 382 458 170 {
-    if ($list.SelectedIndex -ge 0) { $script:Games=@($script:Games | Where-Object { $_.Exe -ne (Selected-Game).Exe }); Save-Games; Refresh-List }
+
+$script:Ui = @{
+    Bg       = [Drawing.Color]::FromArgb(8,10,16)
+    Surface  = [Drawing.Color]::FromArgb(15,19,30)
+    Surface2 = [Drawing.Color]::FromArgb(21,28,47)
+    Surface3 = [Drawing.Color]::FromArgb(27,36,61)
+    Line     = [Drawing.Color]::FromArgb(48,59,88)
+    Blue     = [Drawing.Color]::FromArgb(76,112,255)
+    BlueSoft = [Drawing.Color]::FromArgb(35,52,104)
+    Text     = [Drawing.Color]::FromArgb(241,244,252)
+    Muted    = [Drawing.Color]::FromArgb(151,162,187)
+    Green    = [Drawing.Color]::FromArgb(76,224,158)
+}
+$script:Fonts = @{
+    Brand = New-Object Drawing.Font("Segoe UI",18,[Drawing.FontStyle]::Bold)
+    Hero = New-Object Drawing.Font("Segoe UI Semibold",30,[Drawing.FontStyle]::Bold)
+    Section = New-Object Drawing.Font("Segoe UI Semibold",17,[Drawing.FontStyle]::Bold)
+    Card = New-Object Drawing.Font("Segoe UI Semibold",12,[Drawing.FontStyle]::Bold)
+    Body = New-Object Drawing.Font("Segoe UI",10)
+    Small = New-Object Drawing.Font("Segoe UI",8.5)
+    Tiny = New-Object Drawing.Font("Consolas",8)
+}
+function New-UiLabel($text,$font,$fore,$x,$y,$w,$h) {
+    $l = New-Object Windows.Forms.Label
+    $l.Text=$text; $l.Font=$font; $l.ForeColor=$fore
+    $l.Location=New-Object Drawing.Point($x,$y)
+    $l.Size=New-Object Drawing.Size($w,$h)
+    $l.AutoEllipsis=$true
+    return $l
+}
+function New-UiPanel($parent,$x,$y,$w,$h,$color,$border=$false) {
+    $p=New-Object Windows.Forms.Panel
+    $p.Location=New-Object Drawing.Point($x,$y)
+    $p.Size=New-Object Drawing.Size($w,$h)
+    $p.BackColor=$color
+    if($border){$p.BorderStyle=[Windows.Forms.BorderStyle]::FixedSingle}
+    $parent.Controls.Add($p)
+    return $p
+}
+function New-UiButton($parent,$text,$x,$y,$w,$h,$primary,$action) {
+    $b=New-Object Windows.Forms.Button
+    $b.Text=$text; $b.Location=New-Object Drawing.Point($x,$y); $b.Size=New-Object Drawing.Size($w,$h)
+    $b.FlatStyle=[Windows.Forms.FlatStyle]::Flat
+    $b.FlatAppearance.BorderSize=1
+    $b.FlatAppearance.BorderColor=if($primary){$script:Ui.Blue}else{$script:Ui.Line}
+    $b.BackColor=if($primary){$script:Ui.Blue}else{$script:Ui.Surface3}
+    $b.ForeColor=$script:Ui.Text
+    $b.Font=New-Object Drawing.Font("Segoe UI Semibold",9,[Drawing.FontStyle]::Bold)
+    $b.Cursor=[Windows.Forms.Cursors]::Hand
+    $b.Add_Click($action)
+    $parent.Controls.Add($b)
+    return $b
+}
+function Set-Page($name) {
+    foreach($key in $script:Pages.Keys){$script:Pages[$key].Visible=($key -eq $name)}
+    foreach($key in $script:NavButtons.Keys){
+        $active=($key -eq $name)
+        $script:NavButtons[$key].BackColor=if($active){$script:Ui.BlueSoft}else{$script:Ui.Bg}
+        $script:NavButtons[$key].ForeColor=if($active){$script:Ui.Text}else{$script:Ui.Muted}
+        $script:NavButtons[$key].FlatAppearance.BorderSize=if($active){1}else{0}
+        $script:NavButtons[$key].FlatAppearance.BorderColor=$script:Ui.Blue
+    }
+    $script:CurrentPage=$name
+}
+function Update-GameDetails {
+    $g=Selected-Game
+    if(-not $g){$details.Text="Select a game to view its launch and compatibility information.";return}
+    $profile=Get-GameProfile $g
+    $nl=[Environment]::NewLine
+    $details.Text=(@(
+        $g.Name,"","SOURCE        $($g.Source)","STEAM APP ID  $($g.SteamAppId)","ENGINE        $($g.Engine)","ADAPTER       $($g.Adapter)","",
+        "NETWORKING    $($profile.Networking)","MULTIPLAYER   $($profile.Multiplayer)",
+        "COMPATIBILITY $($profile.Compatibility)","ROLLBACK      $($profile.Rollback)","PROFILE       $($profile.ProfileStatus)","",
+        "Profile information remains unverified until supported by evidence."
+    ) -join $nl)
+}
+$script:VisibleGames = @()
+function Selected-Game {
+    if(-not $list -or $list.SelectedIndex -lt 0 -or $list.SelectedIndex -ge $script:VisibleGames.Count){return $null}
+    return $script:VisibleGames[$list.SelectedIndex]
+}
+function Refresh-List {
+    if(-not $list){return}
+    $script:VisibleGames = @($script:Games)
+    $list.BeginUpdate();$list.Items.Clear()
+    foreach($g in $script:VisibleGames){[void]$list.Items.Add("$($g.Name)  |  $($g.Engine)  |  $($g.Adapter)")}
+    $list.EndUpdate()
+    if($list.Items.Count -gt 0){$list.SelectedIndex=0}
+    if($script:GameCountLabel){$script:GameCountLabel.Text="$($script:Games.Count) GAMES IN LIBRARY"}
+    if($script:HomeGameCount){$script:HomeGameCount.Text="$($script:Games.Count)"}
+    if($script:RecentGameLabel){if($script:Games.Count){$script:RecentGameLabel.Text=$script:Games[0].Name}else{$script:RecentGameLabel.Text="No games added yet"}}
+    Update-GameDetails
+}
+function Add-Game {
+    $d=New-Object Windows.Forms.OpenFileDialog
+    $d.Filter="Windows game executable (*.exe)|*.exe";$d.Title="Select the game's main executable"
+    if($d.ShowDialog() -ne "OK"){return}
+    $exe=$d.FileName;$name=[IO.Path]::GetFileNameWithoutExtension($exe);$engine=Detect-Game $exe
+    $script:Games+= [pscustomobject]@{
+        Name=$name;Exe=$exe;Folder=(Split-Path $exe -Parent);Engine=$engine;Adapter="Not installed"
+        SteamAppId=$null;Source="Manual";Networking="Unknown";Multiplayer="Unknown"
+        Compatibility="Unassessed";InstallRequirements="Existing game installation";Rollback="Not validated"
+    }
+    Save-Games;Refresh-List
+    $status.Text="Added $name. Compatibility remains unverified until a game-specific profile is validated."
+}
+function Launch-SelectedGame {
+    $g=Selected-Game
+    if(-not $g){[Windows.Forms.MessageBox]::Show("Select a game first.","Community Game Hub")|Out-Null;return}
+    if($g.Exe -and (Test-Path -LiteralPath $g.Exe)){
+        Start-Process -FilePath $g.Exe -WorkingDirectory $g.Folder
+        $status.Text="Launching $($g.Name)..."
+    }elseif($g.SteamAppId){
+        Start-Process -FilePath ("steam://run/{0}" -f $g.SteamAppId)
+        $status.Text="Sending launch request to Steam for $($g.Name)..."
+    }else{[Windows.Forms.MessageBox]::Show("No launch executable was identified for this game.","Community Game Hub")|Out-Null}
+}
+function Build-CompatibilityReport {
+    $nl=[Environment]::NewLine;$lines=@()
+    foreach($g in $script:Games){
+        $pr=Get-GameProfile $g
+        $lines+=("{0}{1}  Engine: {2}{1}  Networking: {3}{1}  Multiplayer: {4}{1}  Compatibility: {5}{1}  Installation: {6}{1}  Rollback: {7}{1}  Profile: {8}" -f $g.Name,$nl,$g.Engine,$pr.Networking,$pr.Multiplayer,$pr.Compatibility,$pr.InstallationRequirements,$pr.Rollback,$pr.ProfileStatus)
+    }
+    if(-not $lines.Count){return "No games added yet. Use Scan Steam Library or Add Game to get started."}
+    return ($lines -join ($nl+$nl))
+}
+
+# Main application window and global visual frame.
+$form=New-Object Windows.Forms.Form
+$form.Text="$AppName $Version";$form.Size=New-Object Drawing.Size(1460,900);$form.MinimumSize=New-Object Drawing.Size(1360,760);$form.WindowState=[Windows.Forms.FormWindowState]::Maximized
+$form.StartPosition="CenterScreen";$form.BackColor=$script:Ui.Bg;$form.ForeColor=$script:Ui.Text
+$form.Font=$script:Fonts.Body;$form.AutoScaleMode=[Windows.Forms.AutoScaleMode]::Dpi;$form.KeyPreview=$true
+
+$top=New-UiPanel $form 0 0 1440 76 $script:Ui.Bg
+$top.Anchor=[Windows.Forms.AnchorStyles]::Top -bor [Windows.Forms.AnchorStyles]::Left -bor [Windows.Forms.AnchorStyles]::Right
+$mark=New-UiPanel $top 28 19 38 38 $script:Ui.Blue
+$mark.Controls.Add((New-UiLabel "CG" (New-Object Drawing.Font("Segoe UI",11,[Drawing.FontStyle]::Bold)) ([Drawing.Color]::White) 4 8 32 22))
+$top.Controls.Add((New-UiLabel "COMMUNITY GAME HUB" $script:Fonts.Brand $script:Ui.Text 78 20 350 34))
+$top.Controls.Add((New-UiLabel "YOUR GAMES. YOUR NETWORK. YOUR HUB." $script:Fonts.Tiny $script:Ui.Muted 80 51 400 17))
+$profileDot=New-UiPanel $top 470 23 30 30 $script:Ui.Surface3
+$profileDot.Controls.Add((New-UiLabel "H" $script:Fonts.Card $script:Ui.Text 8 5 16 20))
+$top.Controls.Add((New-UiLabel "PLAYER PROFILE" $script:Fonts.Small $script:Ui.Text 510 28 150 22))
+$top.Controls.Add((New-UiLabel "COMMUNITY BUILD  •  STABLE CHANNEL" $script:Fonts.Tiny $script:Ui.Muted 665 31 300 20))
+
+$script:NavButtons=@{}
+$nav=@(
+    @{Key="Home";Text="HOME";X=850;W=76},
+    @{Key="Library";Text="LIBRARY";X=930;W=86},
+    @{Key="Compatibility";Text="COMPATIBILITY";X=1020;W=126},
+    @{Key="Integration";Text="INTEGRATION";X=1150;W=112},
+    @{Key="Settings";Text="SETTINGS";X=1266;W=96}
+)
+foreach($item in $nav){
+    $b=New-Object Windows.Forms.Button
+    $b.Text=$item.Text;$b.Location=New-Object Drawing.Point($item.X,19);$b.Size=New-Object Drawing.Size($item.W,38)
+    $b.FlatStyle="Flat";$b.FlatAppearance.BorderSize=0;$b.BackColor=$script:Ui.Bg;$b.ForeColor=$script:Ui.Muted
+    $b.Font=New-Object Drawing.Font("Segoe UI Semibold",8.5,[Drawing.FontStyle]::Bold);$b.Cursor=[Windows.Forms.Cursors]::Hand
+    $key=$item.Key;$b.Add_Click({Set-Page $key}.GetNewClosure());$top.Controls.Add($b);$script:NavButtons[$key]=$b
+}
+$topBorder=New-Object Windows.Forms.Panel
+$topBorder.Location='0,74';$topBorder.Size='1440,2';$topBorder.BackColor=$script:Ui.Line
+$topBorder.Anchor=[Windows.Forms.AnchorStyles]::Top -bor [Windows.Forms.AnchorStyles]::Left -bor [Windows.Forms.AnchorStyles]::Right
+$top.Controls.Add($topBorder)
+
+$footer=New-UiPanel $form 0 820 1440 42 $script:Ui.Bg
+$footer.Anchor=[Windows.Forms.AnchorStyles]::Bottom -bor [Windows.Forms.AnchorStyles]::Left -bor [Windows.Forms.AnchorStyles]::Right
+$footerLine=New-Object Windows.Forms.Panel;$footerLine.Location='0,0';$footerLine.Size='1440,1';$footerLine.BackColor=$script:Ui.Line
+$footerLine.Anchor=[Windows.Forms.AnchorStyles]::Top -bor [Windows.Forms.AnchorStyles]::Left -bor [Windows.Forms.AnchorStyles]::Right
+$footer.Controls.Add($footerLine)
+$footer.Controls.Add((New-UiPanel $footer 26 17 9 9 $script:Ui.Green))
+$footer.Controls.Add((New-UiLabel "READY" $script:Fonts.Tiny $script:Ui.Green 43 12 60 18))
+$script:FooterVersion=New-UiLabel "VERSION $Version" $script:Fonts.Tiny $script:Ui.Muted 120 12 110 18;$footer.Controls.Add($script:FooterVersion)
+$script:FooterSteam=New-UiLabel "STEAM: SCANNING" $script:Fonts.Tiny $script:Ui.Muted 250 12 240 18;$footer.Controls.Add($script:FooterSteam)
+$script:FooterUpdate=New-UiLabel "UPDATE: STABLE" $script:Fonts.Tiny $script:Ui.Muted 500 12 210 18;$footer.Controls.Add($script:FooterUpdate)
+$status=New-UiLabel "Initializing launcher..." $script:Fonts.Tiny $script:Ui.Blue 735 12 670 18
+$status.Anchor=[Windows.Forms.AnchorStyles]::Top -bor [Windows.Forms.AnchorStyles]::Left -bor [Windows.Forms.AnchorStyles]::Right
+$footer.Controls.Add($status)
+
+$work=New-UiPanel $form 0 76 1440 744 $script:Ui.Bg
+$work.Anchor=[Windows.Forms.AnchorStyles]::Top -bor [Windows.Forms.AnchorStyles]::Bottom -bor [Windows.Forms.AnchorStyles]::Left -bor [Windows.Forms.AnchorStyles]::Right
+$script:Pages=@{}
+function New-Page($name){
+    $p=New-UiPanel $work 0 0 1440 744 $script:Ui.Bg
+    $p.Anchor=[Windows.Forms.AnchorStyles]::Top -bor [Windows.Forms.AnchorStyles]::Bottom -bor [Windows.Forms.AnchorStyles]::Left -bor [Windows.Forms.AnchorStyles]::Right
+    $p.Visible=$false;$script:Pages[$name]=$p;return $p
+}
+function Add-PageHeading($parent,$eyebrow,$title,$description){
+    $parent.Controls.Add((New-UiLabel $eyebrow $script:Fonts.Tiny $script:Ui.Blue 34 20 1000 18))
+    $parent.Controls.Add((New-UiLabel $title $script:Fonts.Hero $script:Ui.Text 32 42 1100 55))
+    $parent.Controls.Add((New-UiLabel $description $script:Fonts.Body $script:Ui.Muted 36 101 1200 26))
+}
+
+# HOME — prominent featured panel and simple quick actions.
+$p=New-Page "Home"
+$p.Controls.Add((New-UiLabel "GOOD TO SEE YOU AGAIN" $script:Fonts.Tiny $script:Ui.Blue 38 22 600 18))
+$p.Controls.Add((New-UiLabel "Your game space." $script:Fonts.Hero $script:Ui.Text 34 43 720 58))
+$p.Controls.Add((New-UiLabel "Everything you play, connected in one place." $script:Fonts.Body $script:Ui.Muted 38 103 800 26))
+$hero=New-UiPanel $p 34 151 860 423 $script:Ui.Surface2 $true
+[void](New-UiPanel $hero 0 0 5 423 $script:Ui.Blue)
+$hero.Controls.Add((New-UiLabel "COMMUNITY GAME HUB  /  YOUR LIBRARY" $script:Fonts.Tiny $script:Ui.Blue 34 25 600 19))
+$hero.Controls.Add((New-UiLabel "PLAY YOUR WAY." $script:Fonts.Hero $script:Ui.Text 34 61 700 62))
+$hero.Controls.Add((New-UiLabel "One library for installed games, compatibility research and multiplayer integrations." $script:Fonts.Body $script:Ui.Muted 38 132 760 44))
+$rule=New-Object Windows.Forms.Panel;$rule.Location='36,207';$rule.Size='760,1';$rule.BackColor=$script:Ui.Line;$hero.Controls.Add($rule)
+$hero.Controls.Add((New-UiLabel "YOUR LIBRARY" $script:Fonts.Tiny $script:Ui.Muted 38 235 180 18))
+$script:HomeGameCount=New-UiLabel "0" (New-Object Drawing.Font("Segoe UI Semibold",23,[Drawing.FontStyle]::Bold)) $script:Ui.Text 38 259 100 44;$hero.Controls.Add($script:HomeGameCount)
+$hero.Controls.Add((New-UiLabel "GAMES DETECTED" $script:Fonts.Tiny $script:Ui.Muted 155 274 180 18))
+$hero.Controls.Add((New-UiLabel "QUICK LAUNCH" $script:Fonts.Tiny $script:Ui.Muted 390 235 180 18))
+$script:RecentGameLabel=New-UiLabel "No games added yet" $script:Fonts.Card $script:Ui.Text 390 259 360 30;$hero.Controls.Add($script:RecentGameLabel)
+[void](New-UiButton $hero "OPEN LIBRARY" 38 337 164 44 $true {Set-Page "Library"})
+[void](New-UiButton $hero "SCAN STEAM LIBRARY" 216 337 194 44 $false {Import-SteamGames})
+[void](New-UiButton $hero "COMPATIBILITY CENTER" 424 337 210 44 $false {Set-Page "Compatibility"})
+
+$card=New-UiPanel $p 916 151 488 128 $script:Ui.Surface $true
+$card.Controls.Add((New-UiLabel "UPDATE STATUS" $script:Fonts.Tiny $script:Ui.Blue 22 16 250 18))
+$card.Controls.Add((New-UiLabel "Stable channel" $script:Fonts.Section $script:Ui.Text 22 39 300 32))
+$card.Controls.Add((New-UiLabel "Manifest checked on startup. SHA-256 verified before installation." $script:Fonts.Small $script:Ui.Muted 24 80 300 31))
+[void](New-UiButton $card "CHECK NOW" 356 38 110 38 $false {Check-Updates})
+
+$card=New-UiPanel $p 916 293 488 128 $script:Ui.Surface $true
+$card.Controls.Add((New-UiLabel "INTEGRATION BRIDGE" $script:Fonts.Tiny $script:Ui.Blue 22 16 300 18))
+$card.Controls.Add((New-UiLabel "Adapter workspace" $script:Fonts.Section $script:Ui.Text 22 39 330 32))
+$card.Controls.Add((New-UiLabel "Inspect adapter contracts, supported hooks and verification status." $script:Fonts.Small $script:Ui.Muted 24 80 310 31))
+[void](New-UiButton $card "EXPLORE" 356 38 110 38 $false {Set-Page "Integration"})
+
+$card=New-UiPanel $p 916 435 488 139 $script:Ui.Surface $true
+$card.Controls.Add((New-UiLabel "SYSTEM HEALTH" $script:Fonts.Tiny $script:Ui.Blue 22 16 250 18))
+$card.Controls.Add((New-UiLabel "Launcher ready" $script:Fonts.Section $script:Ui.Text 22 39 330 32))
+$card.Controls.Add((New-UiLabel "PowerShell 5.1+  •  Stable updates  •  Game files untouched" $script:Fonts.Small $script:Ui.Muted 24 80 430 28))
+[void](New-UiButton $card "DIAGNOSTICS" 330 95 136 32 $false {Set-Page "Settings";$script:SettingsTabs.SelectedIndex=9})
+
+$lower=New-UiPanel $p 34 584 1370 96 $script:Ui.Surface $true
+$lower.Controls.Add((New-UiLabel "QUICK ACCESS" $script:Fonts.Tiny $script:Ui.Blue 22 12 230 18))
+$lower.Controls.Add((New-UiLabel "Keep your games organized. Compatibility is only marked supported after verification." $script:Fonts.Body $script:Ui.Muted 22 36 950 26))
+[void](New-UiButton $lower "ADD A GAME" 1020 27 150 42 $true {Add-Game})
+[void](New-UiButton $lower "SETTINGS" 1184 27 150 42 $false {Set-Page "Settings"})
+
+# LIBRARY.
+$p=New-Page "Library"
+Add-PageHeading $p "YOUR COLLECTION  /  INSTALLED GAMES" "Game library" "Scan Steam, add standalone games, and launch from one organized collection."
+$script:GameCountLabel=New-UiLabel "0 GAMES IN LIBRARY" $script:Fonts.Tiny $script:Ui.Blue 40 144 320 19;$p.Controls.Add($script:GameCountLabel)
+$search=New-Object Windows.Forms.TextBox;$search.Location='38,176';$search.Size='770,34'
+$search.BackColor=$script:Ui.Surface;$search.ForeColor=$script:Ui.Text;$search.BorderStyle="FixedSingle";$search.Font=$script:Fonts.Body;$search.Text="Search your games..."
+$p.Controls.Add($search)
+$list=New-Object Windows.Forms.ListBox;$list.Location='38,220';$list.Size='770,420'
+$list.BackColor=$script:Ui.Surface;$list.ForeColor=$script:Ui.Text;$list.BorderStyle="FixedSingle";$list.Font=$script:Fonts.Body;$list.IntegralHeight=$false
+$p.Controls.Add($list)
+$detail=New-UiPanel $p 830 176 574 464 $script:Ui.Surface $true
+$detail.Controls.Add((New-UiLabel "SELECTED GAME" $script:Fonts.Tiny $script:Ui.Blue 22 17 260 18))
+$details=New-Object Windows.Forms.TextBox;$details.Location='20,49';$details.Size='530,300';$details.Multiline=$true;$details.ReadOnly=$true;$details.ScrollBars="Vertical"
+$details.BackColor=$script:Ui.Surface;$details.ForeColor=$script:Ui.Text;$details.BorderStyle="None";$details.Font=New-Object Drawing.Font("Consolas",9)
+$detail.Controls.Add($details)
+[void](New-UiButton $detail "LAUNCH SELECTED" 20 372 170 42 $true {Launch-SelectedGame})
+[void](New-UiButton $detail "OPEN GAME FOLDER" 202 372 170 42 $false {$g=Selected-Game;if($g -and $g.Folder -and (Test-Path $g.Folder)){Start-Process explorer.exe $g.Folder}})
+[void](New-UiButton $p "ADD GAME" 38 646 135 40 $false {Add-Game})
+[void](New-UiButton $p "SCAN STEAM LIBRARY" 184 646 190 40 $true {Import-SteamGames})
+[void](New-UiButton $p "REMOVE FROM HUB" 384 646 160 40 $false {
+    $g=Selected-Game
+    if($g){$script:Games=@($script:Games|Where-Object{$_.Name -ne $g.Name -or $_.SteamAppId -ne $g.SteamAppId});Save-Games;Refresh-List;$status.Text="Removed from Hub; installed game files were untouched."}
 })
-[void](Button $p "Open game folder" 564 458 170 { $g=Selected-Game; if($g -and (Test-Path $g.Folder)){Start-Process explorer.exe $g.Folder} })
-[void](Button $p "Detect Steam games" 746 458 190 { Import-SteamGames })
-$list.Add_SelectedIndexChanged({$g=Selected-Game;if($g){$profile=Get-GameProfile $g;$details.Text="Name: $($g.Name)`r`nSource: $($g.Source)`r`nSteam App ID: $($g.SteamAppId)`r`nExecutable: $($g.Exe)`r`nEngine: $($g.Engine)`r`nAdapter: $($g.Adapter)`r`n`r`nNETWORKING: $($profile.Networking)`r`nMULTIPLAYER: $($profile.Multiplayer)`r`nCOMPATIBILITY: $($profile.Compatibility)`r`nINSTALL REQUIREMENTS: $($profile.InstallationRequirements)`r`nROLLBACK: $($profile.Rollback)`r`nPROFILE STATUS: $($profile.ProfileStatus)`r`n`r`nProfiles are informational until individually verified. Detection does not prove online or rollback compatibility."}})
-# Compatibility
-$p=$tabs.TabPages[1]
-$h=New-Object Windows.Forms.Label; $h.Text="AUTOMATIC COMPATIBILITY SCAN";$h.Font=New-Object Drawing.Font("Segoe UI",16,[Drawing.FontStyle]::Bold);$h.Location='22,20';$h.Size='600,32';$p.Controls.Add($h)
-$compat=New-Object Windows.Forms.TextBox;$compat.Multiline=$true;$compat.ReadOnly=$true;$compat.ScrollBars="Vertical";$compat.Location='22,65';$compat.Size='990,390';$compat.BackColor=[Drawing.Color]::FromArgb(17,20,27);$compat.ForeColor=[Drawing.Color]::White;$compat.Text="Steam detection reads Steam libraryfolders.vdf and appmanifest files. Engine detection is heuristic. Per-game profiles report networking, multiplayer, compatibility, installation requirements, and rollback status. Unknown values remain unverified; no game files are modified."; $p.Controls.Add($compat)
-[void](Button $p "Scan game library" 22 475 190 {$lines=@();foreach($g in $script:Games){$pr=Get-GameProfile $g;$lines += "$($g.Name)`r`n  Engine: $($g.Engine)`r`n  Networking: $($pr.Networking)`r`n  Multiplayer: $($pr.Multiplayer)`r`n  Compatibility: $($pr.Compatibility)`r`n  Installation: $($pr.InstallationRequirements)`r`n  Rollback: $($pr.Rollback)`r`n  Profile: $($pr.ProfileStatus)`r`n"};$compat.Text=($lines -join "`r`n");if(!$lines){$compat.Text="No games added yet."}})
-# Bridge
-$p=$tabs.TabPages[2]
-$bridge=New-Object Windows.Forms.TextBox;$bridge.Multiline=$true;$bridge.ReadOnly=$true;$bridge.ScrollBars="Vertical";$bridge.Location='22,20';$bridge.Size='990,480';$bridge.BackColor=[Drawing.Color]::FromArgb(17,20,27);$bridge.ForeColor=[Drawing.Color]::White
-$bridge.Text=@"
-UNIVERSAL GAME INTEGRATION BRIDGE (UGIB)
+$script:SearchBox=$search
+$search.Add_GotFocus({if($script:SearchBox.Text -eq "Search your games..."){$script:SearchBox.Clear()}})
+$search.Add_TextChanged({
+    if($script:SearchBox.Text -eq "Search your games..."){return}
+    $q=$script:SearchBox.Text.Trim().ToLowerInvariant()
+    $script:VisibleGames=@($script:Games | Where-Object {
+        $t="$($_.Name)  |  $($_.Engine)  |  $($_.Adapter)"
+        (-not $q) -or $t.ToLowerInvariant().Contains($q)
+    })
+    $list.BeginUpdate();$list.Items.Clear()
+    foreach($g in $script:VisibleGames){[void]$list.Items.Add("$($g.Name)  |  $($g.Engine)  |  $($g.Adapter)")}
+    $list.EndUpdate();if($list.Items.Count -gt 0){$list.SelectedIndex=0}else{$details.Clear()}
+})
+$list.Add_SelectedIndexChanged({Update-GameDetails})
 
-Purpose
-A stable contract between the launcher, shared rollback core, and game-specific adapters.
+# COMPATIBILITY.
+$p=New-Page "Compatibility"
+Add-PageHeading $p "GAME SUPPORT  /  EVIDENCE FIRST" "Compatibility center" "See what is detected, what is researched, and what has actually been validated."
+$info=New-UiPanel $p 36 155 1368 82 $script:Ui.Surface2 $true
+$info.Controls.Add((New-UiLabel "DETECTION IS NOT COMPATIBILITY" $script:Fonts.Card $script:Ui.Text 20 12 620 25))
+$info.Controls.Add((New-UiLabel "Engine, multiplayer and rollback support are separate checks. Unknown data remains unverified." $script:Fonts.Small $script:Ui.Muted 22 44 1280 22))
+$compat=New-Object Windows.Forms.TextBox;$compat.Location='36,252';$compat.Size='1368,360'
+$compat.Multiline=$true;$compat.ReadOnly=$true;$compat.ScrollBars="Vertical";$compat.BackColor=$script:Ui.Surface;$compat.ForeColor=$script:Ui.Text;$compat.BorderStyle="FixedSingle";$compat.Font=New-Object Drawing.Font("Consolas",9)
+$compat.Text="No scan performed yet. Select Scan Library to generate a local compatibility report.";$p.Controls.Add($compat)
+[void](New-UiButton $p "SCAN LIBRARY" 36 632 160 42 $true {$compat.Text=Build-CompatibilityReport;$status.Text="Compatibility report refreshed. Unverified fields remain marked as such."})
+[void](New-UiButton $p "OPEN PROFILES FOLDER" 210 632 190 42 $false {if(Test-Path $ProfilesFile){Start-Process explorer.exe (Split-Path $ProfilesFile -Parent)}})
 
-Adapter lifecycle
-1. Discover game and adapter metadata.
-2. Validate adapter version, game build range, architecture, and declared capabilities.
-3. Start adapter in an isolated helper process (planned runtime).
-4. Bind frame input, state capture/restore, deterministic step, checksum, and cleanup.
-5. Enable rollback only when required capabilities pass validation.
+# INTEGRATION / ROLLBACK.
+$p=New-Page "Integration"
+Add-PageHeading $p "UNIVERSAL GAME INTEGRATION BRIDGE" "Integration workspace" "A capability-based adapter system for Unity, Unreal and custom-engine titles."
+$box=New-UiPanel $p 36 158 1368 205 $script:Ui.Surface2 $true
+$box.Controls.Add((New-UiLabel "ADAPTER LIFECYCLE" $script:Fonts.Tiny $script:Ui.Blue 24 18 420 18))
+$box.Controls.Add((New-UiLabel "Discover  →  Validate  →  Bind  →  Test  →  Enable" $script:Fonts.Section $script:Ui.Text 24 48 900 34))
+$box.Controls.Add((New-UiLabel "Adapters declare supported game builds, architecture, input capture, state capture/restore, deterministic stepping, transport and cleanup capabilities. Rollback is enabled only after required hooks are tested." $script:Fonts.Body $script:Ui.Muted 26 98 1290 62))
+$bridgeText=New-Object Windows.Forms.TextBox;$bridgeText.Location='36,382';$bridgeText.Size='1368,245'
+$bridgeText.Multiline=$true;$bridgeText.ReadOnly=$true;$bridgeText.ScrollBars="Vertical";$bridgeText.BackColor=$script:Ui.Surface;$bridgeText.ForeColor=$script:Ui.Text;$bridgeText.BorderStyle="FixedSingle";$bridgeText.Font=New-Object Drawing.Font("Consolas",9)
+$bridgeText.Text=@"
+UNIVERSAL GAME INTEGRATION BRIDGE
 
-Compatibility classes
-NATIVE  - game already exposes rollback/state hooks.
-SDK     - game integrates the shared SDK.
-PLUGIN  - supported plugin/mod interface exposes the required hooks.
-CUSTOM  - a game-specific adapter is required.
-UNSUPPORTED - required hooks cannot be accessed safely.
+NATIVE      Game exposes supported networking or state hooks.
+SDK         Game integrates the shared Community Game Hub SDK.
+PLUGIN      A documented plugin/mod interface exposes required hooks.
+CUSTOM      A game-specific adapter is required.
+UNSUPPORTED Required hooks cannot be accessed or validated safely.
 
-This build implements the manifest and discovery foundation. It does NOT inject DLLs or claim arbitrary games can be made rollback-compatible.
+Current repository status:
+- Rushdown Revolt: discovery/architecture profile; preserve existing Steam P2P and in-game rollback.
+- Unity and Unreal: engine detection only; this does not prove adapter support.
+- Rollback runtime: reusable primitives and self-tests; no arbitrary game injection.
+- This launcher does not modify game files.
 "@
-$p.Controls.Add($bridge)
-# SDK
-$p=$tabs.TabPages[3]
-$sdk=New-Object Windows.Forms.TextBox;$sdk.Multiline=$true;$sdk.ReadOnly=$true;$sdk.ScrollBars="Vertical";$sdk.Location='22,20';$sdk.Size='990,480';$sdk.BackColor=[Drawing.Color]::FromArgb(17,20,27);$sdk.ForeColor=[Drawing.Color]::White
-$sdk.Text="Shared rollback runtime source and SDK contract are included under Runtime and SDK\`r\`nCore responsibilities: frame timeline, input packets, prediction, rollback scheduling, state checksums, transport abstraction, diagnostics and replay.`r\`n\`r\`nAdapter must provide: frame-indexed input, deterministic advance, serialize state, restore state, checksum, lifecycle.`r\`n\`r\`nRushdown Revolt: first integration profile is a discovery/architecture placeholder. Existing Steam P2P and in-game rollback should be preserved; no game patch is included in this build.`r\`n\`r\`nUnreal/custom adapters: design contracts and sample scaffolding included; runtime adapters are not yet implemented."
-$p.Controls.Add($sdk)
-# Settings
-$p=$tabs.TabPages[4]
-$sl=New-Object Windows.Forms.Label;$sl.Text="Launcher update manifest URL (HTTPS JSON)";$sl.Location='22,30';$sl.Size='500,25';$p.Controls.Add($sl)
-$url=New-Object Windows.Forms.TextBox;$url.Location='22,62';$url.Size='900,30';$url.Text=(Read-Json $SettingsFile ([pscustomobject]@{ManifestUrl="https://bighazi.github.io/rift-link-updates/manifest.json"})).ManifestUrl;if([string]::IsNullOrWhiteSpace($url.Text)){$url.Text="https://bighazi.github.io/rift-link-updates/manifest.json"};$p.Controls.Add($url)
-[void](Button $p "Save update settings" 22 112 190 {$o=[pscustomobject]@{ManifestUrl=$url.Text.Trim()};$o|ConvertTo-Json|Set-Content -Encoding UTF8 $SettingsFile;$status.Text="Updater settings saved."})
-[void](Button $p "Check for updates now" 225 112 190 {Check-Updates})
-$note=New-Object Windows.Forms.Label;$note.Text="On every launcher start, the updater checks the Community Game Hub stable-channel manifest. A newer package is downloaded, SHA-256 verified, staged, then applied after the launcher exits. Leave blank to disable network checks."; $note.Location='22,175';$note.Size='920,65';$p.Controls.Add($note)
-$progressPanel=New-Object Windows.Forms.Panel;$progressPanel.Location=New-Object Drawing.Point(24,665);$progressPanel.Size=New-Object Drawing.Size(1040,105);$progressPanel.Anchor=[Windows.Forms.AnchorStyles]::Left -bor [Windows.Forms.AnchorStyles]::Right -bor [Windows.Forms.AnchorStyles]::Bottom;$progressPanel.BackColor=[Drawing.Color]::FromArgb(31,35,46);$progressPanel.Visible=$false;$form.Controls.Add($progressPanel)
-$downloadStatus=New-Object Windows.Forms.Label;$downloadStatus.Location='12,8';$downloadStatus.Size='760,22';$downloadStatus.Text='Ready to download';$progressPanel.Controls.Add($downloadStatus)
-$downloadProgress=New-Object Windows.Forms.ProgressBar;$downloadProgress.Location='12,34';$downloadProgress.Size='820,18';$downloadProgress.Minimum=0;$downloadProgress.Maximum=100;$progressPanel.Controls.Add($downloadProgress)
-$downloadPercent=New-Object Windows.Forms.Label;$downloadPercent.Location='840,31';$downloadPercent.Size='55,24';$downloadPercent.Text='0%';$progressPanel.Controls.Add($downloadPercent)
-$downloadMetrics=New-Object Windows.Forms.Label;$downloadMetrics.Location='12,60';$downloadMetrics.Size='790,22';$downloadMetrics.Text='0 MB / 0 MB    •    -- MB/s    •    ETA --:--';$progressPanel.Controls.Add($downloadMetrics)
-$cancelButton=New-Object Windows.Forms.Button;$cancelButton.Text='Cancel Download';$cancelButton.Location='850,58';$cancelButton.Size='175,30';$cancelButton.Enabled=$false;$progressPanel.Controls.Add($cancelButton)
-$cancelButton.Add_Click({ if($script:DownloadClient -and $script:DownloadClient.IsBusy){$script:DownloadCancelled=$true;$script:DownloadClient.CancelAsync();$downloadStatus.Text='Cancelling download...';$cancelButton.Enabled=$false} })
-$status=New-Object Windows.Forms.Label;$status.Text='Updater: checking configuration...';$status.Location=New-Object Drawing.Point(24,775);$status.Size=New-Object Drawing.Size(1000,22);$status.Anchor=[Windows.Forms.AnchorStyles]::Left -bor [Windows.Forms.AnchorStyles]::Right -bor [Windows.Forms.AnchorStyles]::Bottom;$status.ForeColor=[Drawing.Color]::LightSkyBlue;$form.Controls.Add($status)
+$p.Controls.Add($bridgeText)
+[void](New-UiButton $p "OPEN ADAPTERS" 36 650 160 40 $false {$path=Join-Path $Base "Adapters";if(-not(Test-Path $path)){New-Item -ItemType Directory -Force -Path $path|Out-Null};Start-Process explorer.exe $path})
+[void](New-UiButton $p "ROLLBACK SDK DETAILS" 210 650 190 40 $false {[Windows.Forms.MessageBox]::Show("The runtime provides frame timeline, input packet codec, prediction, bounded state history and checksums. Actual game rollback requires validated game-specific state capture, restore and deterministic stepping.","Rollback SDK")|Out-Null})
+
+# SETTINGS with category tabs inspired by the supplied reference.
+$p=New-Page "Settings"
+Add-PageHeading $p "PREFERENCES  /  PERSONALIZE YOUR HUB" "Settings" "Keep controls grouped, clearly labeled and easy to find."
+$script:SettingsTabs=New-Object Windows.Forms.TabControl;$script:SettingsTabs.Location='36,154';$script:SettingsTabs.Size='1368,535'
+$script:SettingsTabs.Anchor=[Windows.Forms.AnchorStyles]::Top -bor [Windows.Forms.AnchorStyles]::Bottom -bor [Windows.Forms.AnchorStyles]::Left -bor [Windows.Forms.AnchorStyles]::Right
+$p.Controls.Add($script:SettingsTabs)
+foreach($n in @("GENERAL","APPEARANCE","GAME LIBRARY","STEAM","MULTIPLAYER","ROLLBACK","CONTROLLERS","DOWNLOADS & UPDATES","NOTIFICATIONS","DIAGNOSTICS","ADVANCED")){
+    $tp=New-Object Windows.Forms.TabPage;$tp.Text=$n;$tp.BackColor=$script:Ui.Surface;$tp.ForeColor=$script:Ui.Text;$script:SettingsTabs.TabPages.Add($tp)
+}
+$script:SettingsTabs.TabPages[0].Controls.Add((New-UiLabel "GENERAL PREFERENCES" $script:Fonts.Section $script:Ui.Text 24 22 500 32))
+$script:SettingsTabs.TabPages[0].Controls.Add((New-UiLabel "Launcher language: system language (default)" $script:Fonts.Body $script:Ui.Muted 26 76 700 28))
+$script:SettingsTabs.TabPages[1].Controls.Add((New-UiLabel "APPEARANCE" $script:Fonts.Section $script:Ui.Text 24 22 400 32))
+$script:SettingsTabs.TabPages[1].Controls.Add((New-UiLabel "Midnight graphite with electric-blue highlights is the current theme. More accent presets and motion controls will follow usability testing." $script:Fonts.Body $script:Ui.Muted 26 76 1120 48))
+$script:SettingsTabs.TabPages[2].Controls.Add((New-UiLabel "GAME LIBRARY" $script:Fonts.Section $script:Ui.Text 24 22 400 32))
+$script:SettingsTabs.TabPages[2].Controls.Add((New-UiLabel "Installed games are discovered from Steam library manifests. Standalone games can be added from the Library page." $script:Fonts.Body $script:Ui.Muted 26 76 1120 44))
+$steamTab=$script:SettingsTabs.TabPages[3]
+$steamTab.Controls.Add((New-UiLabel "STEAM INTEGRATION" $script:Fonts.Section $script:Ui.Text 24 22 400 32))
+$steamTab.Controls.Add((New-UiLabel "Scan Steam libraryfolders.vdf and appmanifest files on startup or on demand." $script:Fonts.Body $script:Ui.Muted 26 76 1120 34))
+[void](New-UiButton $steamTab "SCAN STEAM NOW" 26 132 170 40 $true {Import-SteamGames})
+$script:SettingsTabs.TabPages[4].Controls.Add((New-UiLabel "MULTIPLAYER" $script:Fonts.Section $script:Ui.Text 24 22 400 32))
+$script:SettingsTabs.TabPages[4].Controls.Add((New-UiLabel "Networking methods and multiplayer support are shown per game profile. Unknown values are never guessed." $script:Fonts.Body $script:Ui.Muted 26 76 1120 44))
+$script:SettingsTabs.TabPages[5].Controls.Add((New-UiLabel "ROLLBACK" $script:Fonts.Section $script:Ui.Text 24 22 400 32))
+$script:SettingsTabs.TabPages[5].Controls.Add((New-UiLabel "Runtime primitives are built and self-tested. Actual game rollback requires a validated adapter and game-specific state hooks." $script:Fonts.Body $script:Ui.Muted 26 76 1120 44))
+$script:SettingsTabs.TabPages[6].Controls.Add((New-UiLabel "CONTROLLERS" $script:Fonts.Section $script:Ui.Text 24 22 400 32))
+$script:SettingsTabs.TabPages[6].Controls.Add((New-UiLabel "Controller mappings are planned. This build does not intercept or rewrite game input." $script:Fonts.Body $script:Ui.Muted 26 76 1120 44))
+$updateTab=$script:SettingsTabs.TabPages[7]
+$updateTab.Controls.Add((New-UiLabel "DOWNLOADS & UPDATES" $script:Fonts.Section $script:Ui.Text 24 22 400 32))
+$updateTab.Controls.Add((New-UiLabel "Production update manifest URL (HTTPS)" $script:Fonts.Card $script:Ui.Text 26 76 500 26))
+$url=New-Object Windows.Forms.TextBox;$url.Location='26,108';$url.Size='1060,30';$url.BackColor=$script:Ui.Surface2;$url.ForeColor=$script:Ui.Text;$url.BorderStyle="FixedSingle"
+$url.Text=(Read-Json $SettingsFile ([pscustomobject]@{ManifestUrl="https://bighazi.github.io/rift-link-updates/manifest.json"})).ManifestUrl
+if([string]::IsNullOrWhiteSpace($url.Text)){$url.Text="https://bighazi.github.io/rift-link-updates/manifest.json"}
+$updateTab.Controls.Add($url)
+[void](New-UiButton $updateTab "SAVE UPDATE SETTINGS" 26 158 190 40 $true {$o=[pscustomobject]@{ManifestUrl=$url.Text.Trim()};$o|ConvertTo-Json|Set-Content -Encoding UTF8 $SettingsFile;$status.Text="Update settings saved."})
+[void](New-UiButton $updateTab "CHECK FOR UPDATES" 230 158 180 40 $false {Check-Updates})
+$script:SettingsTabs.TabPages[8].Controls.Add((New-UiLabel "NOTIFICATIONS" $script:Fonts.Section $script:Ui.Text 24 22 400 32))
+$script:SettingsTabs.TabPages[8].Controls.Add((New-UiLabel "Update and scan status currently appears in the launcher status strip and progress panel." $script:Fonts.Body $script:Ui.Muted 26 76 1120 44))
+$diag=$script:SettingsTabs.TabPages[9]
+$diag.Controls.Add((New-UiLabel "DIAGNOSTICS" $script:Fonts.Section $script:Ui.Text 24 22 400 32))
+$diag.Controls.Add((New-UiLabel "Local compatibility reports are available on the Compatibility page. Expanded diagnostic export is planned for a later stage." $script:Fonts.Body $script:Ui.Muted 26 76 1120 48))
+[void](New-UiButton $diag "OPEN COMPATIBILITY CENTER" 26 145 220 40 $true {Set-Page "Compatibility"})
+$script:SettingsTabs.TabPages[10].Controls.Add((New-UiLabel "ADVANCED" $script:Fonts.Section $script:Ui.Text 24 22 400 32))
+$script:SettingsTabs.TabPages[10].Controls.Add((New-UiLabel "Settings and game library are stored under LocalAppData. Installed game files are not modified." $script:Fonts.Body $script:Ui.Muted 26 76 1120 44))
+
+# Update progress panel is an overlay; updater callbacks continue to work.
+$progressPanel=New-UiPanel $form 205 690 1030 112 $script:Ui.Surface3 $true
+$progressPanel.Anchor=[Windows.Forms.AnchorStyles]::Bottom -bor [Windows.Forms.AnchorStyles]::Left -bor [Windows.Forms.AnchorStyles]::Right
+$progressPanel.Visible=$false
+$downloadStatus=New-UiLabel "Ready to download" $script:Fonts.Body $script:Ui.Text 16 10 760 24;$progressPanel.Controls.Add($downloadStatus)
+$downloadProgress=New-Object Windows.Forms.ProgressBar;$downloadProgress.Location='16,40';$downloadProgress.Size='790,18';$downloadProgress.Minimum=0;$downloadProgress.Maximum=100;$progressPanel.Controls.Add($downloadProgress)
+$downloadPercent=New-UiLabel "0%" $script:Fonts.Small $script:Ui.Text 818 38 60 22;$progressPanel.Controls.Add($downloadPercent)
+$downloadMetrics=New-UiLabel "0 MB / 0 MB    •    -- MB/s    •    ETA --:--" $script:Fonts.Tiny $script:Ui.Muted 16 70 700 20;$progressPanel.Controls.Add($downloadMetrics)
+$cancelButton=New-Object Windows.Forms.Button;$cancelButton.Text="CANCEL";$cancelButton.Location='820,66';$cancelButton.Size='190,32'
+$cancelButton.FlatStyle="Flat";$cancelButton.BackColor=$script:Ui.Surface;$cancelButton.ForeColor=$script:Ui.Text;$cancelButton.Enabled=$false;$progressPanel.Controls.Add($cancelButton)
+$cancelButton.Add_Click({
+    if($script:DownloadClient -and $script:DownloadClient.IsBusy){
+        $script:DownloadCancelled=$true;$script:DownloadClient.CancelAsync()
+        $downloadStatus.Text="Cancelling download...";$cancelButton.Enabled=$false
+    }
+})
+
+$form.Add_KeyDown({if($_.KeyCode -eq [Windows.Forms.Keys]::Escape -and $script:CurrentPage -ne "Home"){Set-Page "Home"}})
 Refresh-List
-$form.Add_Shown({ try { Import-SteamGames } catch { $status.Text = "Steam scan unavailable: $($_.Exception.Message)" } })
-$form.Add_Shown({ Check-Updates })
+Set-Page "Home"
+$form.Add_Shown({
+    try{
+        $roots=@(Get-SteamRoots)
+        if($roots.Count -gt 0){
+            $script:FooterSteam.Text="STEAM: CONNECTED"
+            Import-SteamGames
+            $status.Text="Steam scan complete. $($script:Games.Count) games in your library."
+        }else{
+            $script:FooterSteam.Text="STEAM: NOT DETECTED"
+            $status.Text="Ready. Connect Steam or add a standalone game."
+        }
+    }catch{
+        $script:FooterSteam.Text="STEAM: SCAN UNAVAILABLE"
+        $status.Text="Steam scan unavailable: $($_.Exception.Message)"
+    }
+    try{
+        Check-Updates;$script:FooterUpdate.Text="UPDATE: CHECKED"
+    }catch{
+        $script:FooterUpdate.Text="UPDATE: CHECK FAILED"
+        $status.Text="Update check unavailable: $($_.Exception.Message)"
+    }
+})
 [void]$form.ShowDialog()

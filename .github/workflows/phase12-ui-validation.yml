@@ -1,0 +1,89 @@
+name: Phase 12 UI validation
+
+on:
+  push:
+    branches:
+      - phase12-ui-redesign
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+
+      - name: Validate PowerShell syntax and UI structure
+        shell: pwsh
+        run: |
+          $path = "app/CommunityGameHub/CommunityGameHub.ps1"
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path $path),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.ToString() }
+            throw "PowerShell syntax validation failed."
+          }
+
+          $source = Get-Content -LiteralPath $path -Raw
+          $required = @(
+            'function Set-Page',
+            'function Selected-Game',
+            'function Refresh-List',
+            'New-Page "Home"',
+            'New-Page "Library"',
+            'New-Page "Compatibility"',
+            'New-Page "Integration"',
+            'New-Page "Settings"',
+            'DOWNLOADS & UPDATES',
+            'Import-SteamGames',
+            'Check-Updates'
+          )
+          foreach ($item in $required) {
+            if (-not $source.Contains($item)) {
+              throw "Missing required UI element or preserved feature: $item"
+            }
+          }
+          Write-Host "PASS: PowerShell parses and required launcher pages/features are present."
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build rollback runtime
+        run: dotnet build app/CommunityGameHub/Runtime/CommunityGameHub.Rollback/CommunityGameHub.Rollback.csproj --configuration Release
+
+      - name: Run rollback SDK self-tests
+        run: dotnet run --project app/CommunityGameHub/Runtime/CommunityGameHub.SelfTest/CommunityGameHub.SelfTest.csproj --configuration Release
+
+      - name: Package Phase 12 UI preview
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "CommunityGameHub-Phase12"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "app/CommunityGameHub/*" $stage -Recurse -Force
+
+          $launcher = Join-Path $stage "CommunityGameHub.ps1"
+          $source = Get-Content -LiteralPath $launcher -Raw
+          $source = [regex]::Replace($source, '(?m)^# Community Game Hub .*, '# Community Game Hub 1.3.6 - Phase 12 Preview', 1)
+          $source = [regex]::Replace($source, '(?m)^\$Version\s*=\s*".*?"', '$Version = "1.3.6"', 1)
+          Set-Content -LiteralPath $launcher -Value $source -Encoding utf8
+
+          New-Item -ItemType Directory -Force -Path "release-preview" | Out-Null
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath "release-preview/CommunityGameHub_1.3.6_Phase12_Preview.zip" -Force
+
+      - name: Upload Phase 12 UI preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: CommunityGameHub-1.3.6-Phase12-Preview
+          path: release-preview/CommunityGameHub_1.3.6_Phase12_Preview.zip
+          if-no-files-found: error
+          retention-days: 14
