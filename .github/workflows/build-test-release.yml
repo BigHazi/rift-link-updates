@@ -1,0 +1,152 @@
+name: Build, test, release and publish Community Game Hub
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "New release version (for example 1.3.5)"
+        required: true
+        type: string
+      minimum_version:
+        description: "Minimum supported launcher version"
+        required: true
+        default: "1.3.0"
+        type: string
+      release_notes:
+        description: "Release notes"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-test-release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate version and source
+        shell: pwsh
+        run: |
+          if ("${{ inputs.version }}" -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Version must use major.minor.patch format."
+          }
+          if (!(Test-Path "app/CommunityGameHub/CommunityGameHub.ps1")) {
+            throw "Missing app/CommunityGameHub/CommunityGameHub.ps1"
+          }
+          if (!(Test-Path "app/CommunityGameHub/Runtime/CommunityGameHub.SelfTest/CommunityGameHub.SelfTest.csproj")) {
+            throw "Missing runtime self-test project."
+          }
+
+      - name: Set launcher version
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $path = "app/CommunityGameHub/CommunityGameHub.ps1"
+          $content = Get-Content $path -Raw
+          $content = [regex]::Replace($content, '(?m)^\$Version\s*=\s*".*?"', ('$Version = "' + $env:VERSION + '"'), 1)
+          if ($content -notmatch ('(?m)^\$Version\s*=\s*"' + [regex]::Escape($env:VERSION) + '"')) {
+            throw "Could not synchronize launcher version."
+          }
+          Set-Content -Path $path -Value $content -Encoding utf8
+
+      - name: Validate PowerShell syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path "app/CommunityGameHub/CommunityGameHub.ps1"),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.ToString() }
+            throw "PowerShell syntax validation failed."
+          }
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build rollback runtime
+        run: dotnet build app/CommunityGameHub/Runtime/CommunityGameHub.Rollback/CommunityGameHub.Rollback.csproj --configuration Release
+
+      - name: Run runtime self-tests
+        run: dotnet run --project app/CommunityGameHub/Runtime/CommunityGameHub.SelfTest/CommunityGameHub.SelfTest.csproj --configuration Release
+
+      - name: Package application
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          $name = "CommunityGameHub_$($env:VERSION).zip"
+          $stage = Join-Path $env:RUNNER_TEMP "CommunityGameHub"
+          if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "app/CommunityGameHub/*" $stage -Recurse -Force
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath (Join-Path "release-assets" $name) -Force
+          Expand-Archive (Join-Path "release-assets" $name) (Join-Path $env:RUNNER_TEMP "verify") -Force
+          if (!(Test-Path (Join-Path $env:RUNNER_TEMP "verify/CommunityGameHub.ps1"))) {
+            throw "Packaged launcher is missing."
+          }
+
+      - name: Calculate SHA-256
+        id: package
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $file = "release-assets/CommunityGameHub_$($env:VERSION).zip"
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.release_notes }}
+        shell: pwsh
+        run: |
+          $tag = "v$env:VERSION"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) { throw "Release tag $tag already exists. Choose a new version." }
+          gh release create $tag "release-assets/CommunityGameHub_$($env:VERSION).zip" --title "Community Game Hub $env:VERSION" --notes "$env:NOTES"
+          if ($LASTEXITCODE -ne 0) { throw "GitHub release creation failed." }
+
+      - name: Generate update manifest
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+          MINIMUM_VERSION: ${{ inputs.minimum_version }}
+          NOTES: ${{ inputs.release_notes }}
+          HASH: ${{ steps.package.outputs.sha256 }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          $manifest = [ordered]@{
+            product = "Community Game Hub"
+            version = $env:VERSION
+            minimumVersion = $env:MINIMUM_VERSION
+            channel = "stable"
+            platform = "windows"
+            mandatory = $false
+            releaseDate = (Get-Date).ToUniversalTime().ToString("o")
+            releaseNotes = $env:NOTES
+            downloadUrl = "https://github.com/$env:REPOSITORY/releases/download/v$($env:VERSION)/CommunityGameHub_$($env:VERSION).zip"
+            sha256 = $env:HASH
+          }
+          $manifest | ConvertTo-Json -Depth 5 | Set-Content manifest.json -Encoding utf8
+
+      - name: Publish manifest
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "Publish update manifest for v${{ inputs.version }}"
+          git push origin HEAD:main
