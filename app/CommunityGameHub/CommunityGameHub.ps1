@@ -417,7 +417,7 @@ function Build-CompatibilityReport {
 
 # Main application window and global visual frame.
 $form=New-Object Windows.Forms.Form
-$form.Text="$AppName $Version";$form.Size=New-Object Drawing.Size(1460,900);$form.MinimumSize=New-Object Drawing.Size(1360,800)
+$form.Text="$AppName $Version";$form.Size=New-Object Drawing.Size(1460,900);$form.MinimumSize=New-Object Drawing.Size(1360,760);$form.WindowState=[Windows.Forms.FormWindowState]::Maximized
 $form.StartPosition="CenterScreen";$form.BackColor=$script:Ui.Bg;$form.ForeColor=$script:Ui.Text
 $form.Font=$script:Fonts.Body;$form.AutoScaleMode=[Windows.Forms.AutoScaleMode]::Dpi;$form.KeyPreview=$true
 
@@ -518,11 +518,11 @@ $card.Controls.Add((New-UiLabel "Launcher ready" $script:Fonts.Section $script:U
 $card.Controls.Add((New-UiLabel "PowerShell 5.1+  •  Stable updates  •  Game files untouched" $script:Fonts.Small $script:Ui.Muted 24 80 430 28))
 [void](New-UiButton $card "DIAGNOSTICS" 330 95 136 32 $false {Set-Page "Settings";$script:SettingsTabs.SelectedIndex=9})
 
-$lower=New-UiPanel $p 34 594 1370 104 $script:Ui.Surface $true
-$lower.Controls.Add((New-UiLabel "QUICK ACCESS" $script:Fonts.Tiny $script:Ui.Blue 22 14 230 18))
-$lower.Controls.Add((New-UiLabel "Keep your games organized. Compatibility is only marked supported after verification." $script:Fonts.Body $script:Ui.Muted 22 42 950 26))
-[void](New-UiButton $lower "ADD A GAME" 1020 31 150 42 $true {Add-Game})
-[void](New-UiButton $lower "SETTINGS" 1184 31 150 42 $false {Set-Page "Settings"})
+$lower=New-UiPanel $p 34 584 1370 96 $script:Ui.Surface $true
+$lower.Controls.Add((New-UiLabel "QUICK ACCESS" $script:Fonts.Tiny $script:Ui.Blue 22 12 230 18))
+$lower.Controls.Add((New-UiLabel "Keep your games organized. Compatibility is only marked supported after verification." $script:Fonts.Body $script:Ui.Muted 22 36 950 26))
+[void](New-UiButton $lower "ADD A GAME" 1020 27 150 42 $true {Add-Game})
+[void](New-UiButton $lower "SETTINGS" 1184 27 150 42 $false {Set-Page "Settings"})
 
 # LIBRARY.
 $p=New-Page "Library"
@@ -541,9 +541,9 @@ $details.BackColor=$script:Ui.Surface;$details.ForeColor=$script:Ui.Text;$detail
 $detail.Controls.Add($details)
 [void](New-UiButton $detail "LAUNCH SELECTED" 20 372 170 42 $true {Launch-SelectedGame})
 [void](New-UiButton $detail "OPEN GAME FOLDER" 202 372 170 42 $false {$g=Selected-Game;if($g -and $g.Folder -and (Test-Path $g.Folder)){Start-Process explorer.exe $g.Folder}})
-[void](New-UiButton $p "ADD GAME" 38 659 135 40 $false {Add-Game})
-[void](New-UiButton $p "SCAN STEAM LIBRARY" 184 659 190 40 $true {Import-SteamGames})
-[void](New-UiButton $p "REMOVE FROM HUB" 384 659 160 40 $false {
+[void](New-UiButton $p "ADD GAME" 38 646 135 40 $false {Add-Game})
+[void](New-UiButton $p "SCAN STEAM LIBRARY" 184 646 190 40 $true {Import-SteamGames})
+[void](New-UiButton $p "REMOVE FROM HUB" 384 646 160 40 $false {
     $g=Selected-Game
     if($g){$script:Games=@($script:Games|Where-Object{$_.Name -ne $g.Name -or $_.SteamAppId -ne $g.SteamAppId});Save-Games;Refresh-List;$status.Text="Removed from Hub; installed game files were untouched."}
 })
