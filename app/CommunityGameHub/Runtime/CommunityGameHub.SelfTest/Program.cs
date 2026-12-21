@@ -20,7 +20,11 @@ var states = new StateBuffer(2);
 states.Save(0, new byte[] { 1 });
 states.Save(1, new byte[] { 2 });
 states.Save(2, new byte[] { 3 });
-Assert(!states.TryGet(0, out _) && states.TryGet(2, out var latest), "bounded state history");
+Assert(!states.TryGet(0, out _), "oldest state pruned");
+
+if (!states.TryGet(2, out var latest))
+    throw new Exception("SELF-TEST FAILED: newest state retained");
+
 Assert(latest.Checksum.Length == 64, "SHA-256 checksum");
 
 Console.WriteLine("PASS: packet codec, input prediction/replacement, bounded state history, checksum.");
