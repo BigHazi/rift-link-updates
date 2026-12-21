@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "description": "Profiles are informational until verified against a specific game build.",
+  "profileFields": {
+    "gameId": "string; Steam App ID preferred",
+    "networking": "P2P | dedicated-server | relay | hybrid | local-only | unknown",
+    "multiplayer": "online | LAN | local | unsupported | unknown",
+    "compatibility": "native | SDK | plugin | custom | unsupported | unassessed",
+    "installationRequirements": "human-readable requirements",
+    "rollback": "supported | unsupported | untested | not-validated",
+    "profileStatus": "verified | experimental | unverified"
+  }
+}
