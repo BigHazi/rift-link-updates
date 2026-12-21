@@ -63,3 +63,27 @@ jobs:
 
       - name: Run rollback SDK self-tests
         run: dotnet run --project app/CommunityGameHub/Runtime/CommunityGameHub.SelfTest/CommunityGameHub.SelfTest.csproj --configuration Release
+
+      - name: Package Phase 12 UI preview
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "CommunityGameHub-Phase12"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "app/CommunityGameHub/*" $stage -Recurse -Force
+
+          $launcher = Join-Path $stage "CommunityGameHub.ps1"
+          $source = Get-Content -LiteralPath $launcher -Raw
+          $source = [regex]::Replace($source, '(?m)^# Community Game Hub .*, '# Community Game Hub 1.3.6 - Phase 12 Preview', 1)
+          $source = [regex]::Replace($source, '(?m)^\$Version\s*=\s*".*?"', '$Version = "1.3.6"', 1)
+          Set-Content -LiteralPath $launcher -Value $source -Encoding utf8
+
+          New-Item -ItemType Directory -Force -Path "release-preview" | Out-Null
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath "release-preview/CommunityGameHub_1.3.6_Phase12_Preview.zip" -Force
+
+      - name: Upload Phase 12 UI preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: CommunityGameHub-1.3.6-Phase12-Preview
+          path: release-preview/CommunityGameHub_1.3.6_Phase12_Preview.zip
+          if-no-files-found: error
+          retention-days: 14
