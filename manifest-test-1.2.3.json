@@ -1,7 +1,7 @@
 {
   "product": "Community Game Hub",
   "version": "1.2.3",
-  "minimumVersion": "1.2.2",
+  "minimumVersion": "1.2.1",
   "channel": "stable",
   "platform": "windows",
   "mandatory": false,
