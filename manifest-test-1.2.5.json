@@ -1,0 +1,15 @@
+{
+  "product": "Community Game Hub",
+  "version": "1.2.5",
+  "minimumVersion": "1.2.4",
+  "channel": "stable",
+  "platform": "windows",
+  "mandatory": false,
+  "releaseDate": "2026-12-20",
+  "releaseNotes": [
+    "Temporary Milestone 6C download cancellation and retry test.",
+    "Includes a large non-installable test payload to make cancellation observable."
+  ],
+  "downloadUrl": "https://github.com/BigHazi/rift-link-updates/releases/download/v1.2.5/CommunityGameHub_1.2.5_CancelTest.zip",
+  "sha256": "aba76d14529a1429cef99d3bae2c4759c6e2dce531cd5b16efbb7181e7bb82f0"
+}
