@@ -1,12 +1,12 @@
 {
   "product": "Community Game Hub",
-  "version": "1.3.4",
+  "version": "1.3.5",
   "minimumVersion": "1.3.0",
   "channel": "stable",
   "platform": "windows",
   "mandatory": false,
-  "releaseDate": "2026-12-21T03:51:52.603554+00:00",
-  "releaseNotes": "Community Game Hub 1.3.4 \u2013 Steam detection and compatibility improvements.",
-  "downloadUrl": "https://github.com/BigHazi/rift-link-updates/releases/download/v1.3.4/CommunityGameHub_1.3.4.zip",
-  "sha256": "c2769ea2313f4991564e61db565cb19b7a1b8c146e0229fe4b7752ca7be5d940"
+  "releaseDate": "2026-12-21T05:57:06.1852267Z",
+  "releaseNotes": "Community Game Hub 1.3.5 – Automated build and rollback improvements.",
+  "downloadUrl": "https://github.com/BigHazi/rift-link-updates/releases/download/v1.3.5/CommunityGameHub_1.3.5.zip",
+  "sha256": "6131f51296540f881dc8a2b3f10dfd1c0613099a2836f16d971871a3e12e06ee"
 }
