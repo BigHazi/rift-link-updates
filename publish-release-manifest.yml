@@ -1,0 +1,50 @@
+name: Publish Community Game Hub update manifest
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  update-manifest:
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Generate stable manifest from release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${TAG_NAME#v}"
+          ASSET_NAME="CommunityGameHub_${VERSION}.zip"
+          ASSET_URL="https://github.com/${REPOSITORY}/releases/download/${TAG_NAME}/${ASSET_NAME}"
+          curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/${REPOSITORY}/releases/${RELEASE_ID}/assets" \
+            -o /tmp/assets.json
+          ASSET_ID=$(jq -r --arg n "$ASSET_NAME" '.[] | select(.name == $n) | .id' /tmp/assets.json | head -n1)
+          if [ -z "$ASSET_ID" ] || [ "$ASSET_ID" = "null" ]; then
+            echo "Release asset $ASSET_NAME not found. Upload a ZIP with this exact name." >&2
+            exit 1
+          fi
+          curl -fL -H "Accept: application/octet-stream" -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/${REPOSITORY}/releases/assets/${ASSET_ID}" -o /tmp/package.zip
+          SHA256=$(sha256sum /tmp/package.zip | awk '{print $1}')
+          jq -n --arg version "$VERSION" --arg url "$ASSET_URL" --arg sha "$SHA256" \
+            '{product:"Community Game Hub",version:$version,minimumVersion:"1.3.0",channel:"stable",platform:"windows",mandatory:false,downloadUrl:$url,sha256:$sha}' > manifest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "chore: publish Community Game Hub ${VERSION} manifest" || echo "Manifest unchanged"
+          git push origin HEAD:main
