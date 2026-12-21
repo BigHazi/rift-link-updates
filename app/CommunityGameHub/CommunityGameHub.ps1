@@ -364,12 +364,18 @@ function Update-GameDetails {
         "Profile information remains unverified until supported by evidence."
     ) -join $nl)
 }
+$script:VisibleGames = @()
+function Selected-Game {
+    if(-not $list -or $list.SelectedIndex -lt 0 -or $list.SelectedIndex -ge $script:VisibleGames.Count){return $null}
+    return $script:VisibleGames[$list.SelectedIndex]
+}
 function Refresh-List {
     if(-not $list){return}
+    $script:VisibleGames = @($script:Games)
     $list.BeginUpdate();$list.Items.Clear()
-    foreach($g in $script:Games){[void]$list.Items.Add("$($g.Name)  |  $($g.Engine)  |  $($g.Adapter)")}
+    foreach($g in $script:VisibleGames){[void]$list.Items.Add("$($g.Name)  |  $($g.Engine)  |  $($g.Adapter)")}
     $list.EndUpdate()
-    if($list.Items.Count -gt 0 -and $list.SelectedIndex -lt 0){$list.SelectedIndex=0}
+    if($list.Items.Count -gt 0){$list.SelectedIndex=0}
     if($script:GameCountLabel){$script:GameCountLabel.Text="$($script:Games.Count) GAMES IN LIBRARY"}
     if($script:HomeGameCount){$script:HomeGameCount.Text="$($script:Games.Count)"}
     if($script:RecentGameLabel){if($script:Games.Count){$script:RecentGameLabel.Text=$script:Games[0].Name}else{$script:RecentGameLabel.Text="No games added yet"}}
@@ -545,9 +551,14 @@ $script:SearchBox=$search
 $search.Add_GotFocus({if($script:SearchBox.Text -eq "Search your games..."){$script:SearchBox.Clear()}})
 $search.Add_TextChanged({
     if($script:SearchBox.Text -eq "Search your games..."){return}
-    $q=$script:SearchBox.Text.Trim().ToLowerInvariant();$list.BeginUpdate();$list.Items.Clear()
-    foreach($g in $script:Games){$t="$($g.Name)  |  $($g.Engine)  |  $($g.Adapter)";if(-not $q -or $t.ToLowerInvariant().Contains($q)){[void]$list.Items.Add($t)}}
-    $list.EndUpdate();if($list.Items.Count -gt 0){$list.SelectedIndex=0}
+    $q=$script:SearchBox.Text.Trim().ToLowerInvariant()
+    $script:VisibleGames=@($script:Games | Where-Object {
+        $t="$($_.Name)  |  $($_.Engine)  |  $($_.Adapter)"
+        (-not $q) -or $t.ToLowerInvariant().Contains($q)
+    })
+    $list.BeginUpdate();$list.Items.Clear()
+    foreach($g in $script:VisibleGames){[void]$list.Items.Add("$($g.Name)  |  $($g.Engine)  |  $($g.Adapter)")}
+    $list.EndUpdate();if($list.Items.Count -gt 0){$list.SelectedIndex=0}else{$details.Clear()}
 })
 $list.Add_SelectedIndexChanged({Update-GameDetails})
 
