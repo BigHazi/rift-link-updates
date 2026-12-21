@@ -1,0 +1,15 @@
+{
+  "product": "Community Game Hub",
+  "version": "1.2.6",
+  "minimumVersion": "1.2.5",
+  "channel": "stable",
+  "platform": "windows",
+  "mandatory": false,
+  "releaseDate": "2026-12-20",
+  "releaseNotes": [
+    "Temporary Milestone 7B failed-installation recovery test.",
+    "Intentionally invalid archive; use only to verify safe rejection and recovery."
+  ],
+  "downloadUrl": "https://github.com/BigHazi/rift-link-updates/releases/download/v1.2.6/CommunityGameHub_1.2.6_BadArchiveTest.zip",
+  "sha256": "c636ec9e0a23501ea4a347bc428f89e9823cfeee58d6ead82cd38928f5f54fc1"
+}
