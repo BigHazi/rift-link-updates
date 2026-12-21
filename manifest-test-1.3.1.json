@@ -1,0 +1,16 @@
+{
+  "product": "Community Game Hub",
+  "version": "1.3.1",
+  "minimumVersion": "1.3.0",
+  "channel": "stable",
+  "platform": "windows",
+  "mandatory": false,
+  "releaseDate": "2026-12-20",
+  "releaseNotes": [
+    "Phase 9 test update based on Community Game Hub 1.3.0.",
+    "Keeps Steam game detection and compatibility profiles for update-path testing.",
+    "Version increment is for testing the updater from 1.3.0 to 1.3.1."
+  ],
+  "downloadUrl": "https://github.com/BigHazi/rift-link-updates/releases/download/v1.3.1/CommunityGameHub_1.3.1_Phase9_Test.zip",
+  "sha256": "ca033dc52e42b7d16d55428b8bef090481def86c7b2f117447a6e4c402ef0410"
+}
