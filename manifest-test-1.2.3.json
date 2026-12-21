@@ -1,0 +1,14 @@
+{
+  "product": "Community Game Hub",
+  "version": "1.2.3",
+  "minimumVersion": "1.2.2",
+  "channel": "stable",
+  "platform": "windows",
+  "mandatory": false,
+  "releaseNotes": [
+    "Testing download progress",
+    "Testing download cancellation"
+  ],
+  "downloadUrl": "https://github.com/BigHazi/rift-link-updates/releases/download/v1.2.1/CommunityGameHub_1.2.1.zip",
+  "sha256": "fe36d6fffcb47d7bd4f4394358898b5eef2a79030adf6a7867b074b6f0544e55"
+}
