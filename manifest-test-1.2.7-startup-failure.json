@@ -1,0 +1,13 @@
+{
+  "product": "Community Game Hub",
+  "version": "1.2.7",
+  "minimumVersion": "1.2.6",
+  "channel": "stable",
+  "platform": "windows",
+  "mandatory": false,
+  "releaseNotes": [
+    "CONTROLLED TEST ONLY: launcher intentionally exits immediately after installation to test startup rollback."
+  ],
+  "downloadUrl": "https://github.com/BigHazi/rift-link-updates/releases/download/v1.2.7/CommunityGameHub_1.2.7_StartupFailureTest.zip",
+  "sha256": "a41ce614f36b9b4184af76ea0c079d148e218a877c78f11106fc7b40b5ba77e2"
+}
