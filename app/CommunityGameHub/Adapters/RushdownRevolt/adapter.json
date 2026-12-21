@@ -1,0 +1,17 @@
+{
+  "id": "rushdown-revolt",
+  "displayName": "Rushdown Revolt",
+  "status": "preserve-existing-netcode",
+  "engine": "Unity",
+  "architecture": "x64",
+  "integrationMode": "existing-steam-p2p-and-game-rollback",
+  "sharedRollbackRuntime": "not-connected",
+  "validation": "two-computer custom lobby and match reported working; rollback instrumentation not yet captured",
+  "nextHookRequirements": [
+    "document existing input packet path",
+    "identify exact save/restore entry points",
+    "measure rollback and resimulation counters",
+    "decide whether to wrap existing rollback or expose adapter hooks"
+  ],
+  "warning": "Do not run the generic rollback coordinator on top of the game's own rollback. Integration must select one rollback owner."
+}
