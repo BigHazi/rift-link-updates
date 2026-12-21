@@ -1,0 +1,124 @@
+name: Build GitHub Release and publish update manifest
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without v (example: 1.3.5)"
+        required: true
+        type: string
+      minimum_version:
+        description: "Oldest launcher version allowed to update (example: 1.3.0)"
+        required: true
+        default: "1.3.0"
+        type: string
+      release_notes:
+        description: "Release notes"
+        required: false
+        default: "Community Game Hub update."
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Validate inputs and package
+        id: package
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          MINIMUM_VERSION: ${{ inputs.minimum_version }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid version: $VERSION" >&2
+            exit 1
+          fi
+          if [[ ! "$MINIMUM_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid minimum version: $MINIMUM_VERSION" >&2
+            exit 1
+          fi
+          ASSET="CommunityGameHub_${VERSION}.zip"
+          PACKAGE="release-assets/${ASSET}"
+          test -f "$PACKAGE" || { echo "Missing $PACKAGE. Add the finished ZIP to release-assets/ and commit it first." >&2; exit 1; }
+          unzip -t "$PACKAGE"
+          SHA256="$(sha256sum "$PACKAGE" | awk '{print $1}')"
+          echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
+          echo "package=$PACKAGE" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release and upload ZIP
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          TAG: v${{ inputs.version }}
+          ASSET: ${{ steps.package.outputs.package }}
+          NOTES: ${{ inputs.release_notes }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists. Refusing to overwrite an existing release." >&2
+            exit 1
+          fi
+          gh release create "$TAG" "$ASSET" \
+            --title "Community Game Hub ${VERSION}" \
+            --notes "$NOTES"
+
+      - name: Generate production manifest
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          MINIMUM_VERSION: ${{ inputs.minimum_version }}
+          SHA256: ${{ steps.package.outputs.sha256 }}
+          ASSET: ${{ steps.package.outputs.asset }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ steps.package.outputs.tag }}
+          NOTES: ${{ inputs.release_notes }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          version = os.environ["VERSION"]
+          repo = os.environ["REPOSITORY"]
+          tag = os.environ["TAG"]
+          asset = os.environ["ASSET"]
+          notes = os.environ.get("NOTES", "").strip()
+          data = {
+              "product": "Community Game Hub",
+              "version": version,
+              "minimumVersion": os.environ["MINIMUM_VERSION"],
+              "channel": "stable",
+              "platform": "windows",
+              "mandatory": False,
+              "releaseDate": __import__("datetime").date.today().isoformat(),
+              "releaseNotes": [line.strip() for line in notes.splitlines() if line.strip()] or ["Community Game Hub update."],
+              "downloadUrl": f"https://github.com/{repo}/releases/download/{tag}/{asset}",
+              "sha256": os.environ["SHA256"]
+          }
+          with open("manifest.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2)
+              f.write("\n")
+          PY
+
+      - name: Commit and publish manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "chore: publish Community Game Hub ${VERSION} manifest" || echo "Manifest unchanged"
+          git push origin HEAD:main
+        env:
+          VERSION: ${{ inputs.version }}
